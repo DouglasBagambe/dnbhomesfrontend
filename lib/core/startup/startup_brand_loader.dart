@@ -129,7 +129,6 @@ class _PathReceiver implements PathProxy {
   void close() => path.close();
 }
 
-/// SVG arcs are normalized by the existing path_parsing dependency, not traced.
 class SignaturePainter extends CustomPainter {
   SignaturePainter(
       {required this.milliseconds,
@@ -141,101 +140,89 @@ class SignaturePainter extends CustomPainter {
   final double milliseconds, opacity;
   final bool dark, reduced, markOnly;
   final Color? color;
-  static final _paths = signaturePaths.map((data) {
+  static Path _parse(String data) {
     final receiver = _PathReceiver();
     writeSvgPathDataToPath(data, receiver);
     return receiver.path;
-  }).toList(growable: false);
-  static final _metrics =
-      _paths.map((path) => path.computeMetrics().toList()).toList();
-  static const _markCurve = Cubic(.55, .05, .3, 1);
-  static const _wordCurve = Cubic(.45, 0, .3, 1);
-  // CSS ease-out is cubic-bezier(0,0,.58,1), not Flutter's easeOut preset.
-  static const _easeOut = Cubic(0, 0, .58, 1);
-
-  double _progress(int delay, int duration, Curve curve) => reduced
-      ? 1
-      : curve.transform(((milliseconds - delay) / duration).clamp(0.0, 1.0));
-
-  void _draw(Canvas canvas, int index, Paint paint, double progress) {
-    // Match pathLength=1; dasharray=1 2; dashoffset=1.02 -> 0 exactly.
-    final fraction = (1 - 1.02 * (1 - progress)).clamp(0.0, 1.0);
-    if (fraction <= 0) return;
-    if (fraction >= 1) {
-      canvas.drawPath(_paths[index], paint);
-      return;
-    }
-    final metrics = _metrics[index];
-    var remaining =
-        metrics.fold<double>(0, (sum, metric) => sum + metric.length) *
-            fraction;
-    for (final metric in metrics) {
-      if (remaining <= 0) break;
-      canvas.drawPath(
-          metric.extractPath(0, math.min(remaining, metric.length)), paint);
-      remaining -= metric.length;
-    }
   }
+
+  static final _roof = _parse(stepRoofPath);
+  static final _word = _parse(homesWordPath);
+  static final _signature = _parse(homesSignaturePath);
+
+  double _ease(double value) =>
+      reduced ? 1 : 1 - math.pow(1 - value.clamp(0.0, 1.0), 3).toDouble();
 
   @override
   void paint(Canvas canvas, Size size) {
     final ink =
-        color ?? (dark ? const Color(0xfffafafa) : const Color(0xff222222));
-    final background = dark ? const Color(0xff1f1e20) : Colors.white;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = ink
-      ..strokeWidth = 48;
-    canvas.save();
-    if (markOnly) {
-      canvas.scale(size.width / 540);
-      canvas.translate(-244, -244);
-    } else {
-      canvas.scale(size.width / 684);
-      canvas.translate(-170, -250);
-    }
-    canvas.saveLayer(const Rect.fromLTWH(170, 250, 684, 700),
+        color ?? (dark ? const Color(0xfff5f3e9) : const Color(0xff17382f));
+    final progress = milliseconds / (markOnly ? 1653.333 : 1240);
+    final paint = Paint()..color = ink;
+    canvas.saveLayer(Offset.zero & size,
         Paint()..color = Colors.white.withValues(alpha: opacity));
-    final settle = .994 + .006 * _progress(3700, 380, _easeOut);
-    canvas.translate(512, 588);
-    canvas.scale(settle);
-    canvas.translate(-512, -588);
-    _draw(canvas, 0, paint, _progress(100, 1300, _markCurve));
-    final gaps = _progress(1300, 240, _easeOut);
-    if (gaps > 0) {
-      if (!markOnly)
-        canvas.saveLayer(const Rect.fromLTWH(170, 250, 684, 700),
-            Paint()..color = Colors.white.withValues(alpha: gaps));
-      paint
-        ..color = background
-        ..blendMode = markOnly ? BlendMode.clear : BlendMode.srcOver
-        ..strokeWidth = 76;
-      canvas.drawPath(_paths[1], paint);
-      canvas.drawPath(_paths[2], paint);
-      paint
-        ..color = ink
-        ..blendMode = BlendMode.srcOver
-        ..strokeWidth = 48;
-      canvas.drawPath(_paths[3], paint);
-      canvas.drawPath(_paths[4], paint);
-      if (!markOnly) canvas.restore();
+    if (markOnly) {
+      canvas.scale(size.width / 120, size.height / 120);
+      canvas.translate(0, 4);
+    } else {
+      canvas.scale(size.width / 380);
+      canvas.translate(0, (size.height * 380 / size.width - 250) / 2);
+      final settle = .994 + .006 * _ease((milliseconds - 3700) / 380);
+      canvas.translate(190, 125);
+      canvas.scale(settle);
+      canvas.translate(-190, -125);
+      canvas.save();
+      canvas.translate(128, 16);
+      canvas.scale(1.04);
     }
-    canvas.save();
-    canvas.translate(354, 812);
-    canvas.scale(.6);
-    paint.strokeWidth = 12;
-    for (var i = 0; !markOnly && i < 8; i++) {
-      _draw(
-          canvas,
-          i + 5,
-          paint,
-          _progress(
-              signatureWordDelays[i], signatureWordDurations[i], _wordCurve));
+
+    void dot(double horizontal, double vertical, double phase) {
+      paint
+        ..style = PaintingStyle.fill
+        ..color = ink.withValues(alpha: phase);
+      canvas.drawCircle(Offset(horizontal, vertical + (1 - phase) * 8),
+          10 * (.77 + .23 * phase), paint);
     }
-    canvas.restore();
-    canvas.restore();
+
+    void bar(double horizontal, double vertical, double height, double phase) {
+      paint
+        ..style = PaintingStyle.fill
+        ..color = ink.withValues(alpha: phase);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(horizontal, vertical + (1 - phase) * 8, 12,
+                  height * (.77 + .23 * phase)),
+              const Radius.circular(2)),
+          paint);
+    }
+
+    dot(23, 84, _ease((progress - .10) / .34));
+    bar(43, 58, 37, _ease((progress - .14) / .34));
+    bar(65, 50, 45, _ease((progress - .21) / .36));
+    dot(96, 76, _ease((progress - .29) / .40));
+    final roofProgress = _ease((progress - .34) / .52);
+    if (roofProgress > 0) {
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = ink.withValues(alpha: _ease((progress - .34) / .16));
+      final metric = _roof.computeMetrics().single;
+      canvas.drawPath(
+          metric.extractPath(0, metric.length * roofProgress), paint);
+    }
+    if (!markOnly) {
+      canvas.restore();
+      final wordOpacity = _ease((milliseconds - 660) / 660);
+      paint
+        ..style = PaintingStyle.fill
+        ..color = ink.withValues(alpha: wordOpacity);
+      canvas.drawPath(_word, paint);
+      paint.color = (dark ? const Color(0xffcfdecf) : const Color(0xff4e6358))
+          .withValues(alpha: wordOpacity);
+      canvas.drawPath(_signature, paint);
+    }
     canvas.restore();
   }
 

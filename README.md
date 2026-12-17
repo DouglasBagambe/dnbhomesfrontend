@@ -1,8 +1,8 @@
 # Homes
 
-Flutter consumer property application operated by dnb Homes.
+Flutter consumer property application branded Homes by db.
 
-The launcher, adaptive icon and splash retain the supplied black/white mark. The native V2 Home header uses the supplied theme-aware mark beside the HOMES consumer wordmark. The retired gradient W/roof assets remain removed.
+The launcher, adaptive icon, static native splash and Home header use the supplied Step artwork. Homes remains the primary name, with lowercase by db secondary. The existing one-shot startup and ordinary branded loaders use the supplied vector geometry; skeletons are unchanged.
 
 V2 design scope, isolated test data, native checks and screenshots are recorded in
 [the Android V2 QA record](docs/V2_ANDROID_QA.md).

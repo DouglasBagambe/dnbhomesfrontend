@@ -132,22 +132,13 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(children: [
               SvgPicture.asset(
                 Theme.of(context).brightness == Brightness.dark
-                    ? 'assets/images/dnblogdark-removebg-preview.svg'
-                    : 'assets/images/dnblogolight-removebg-preview.svg',
-                width: 44,
+                    ? 'assets/images/homes-by-db-horizontal-cream.svg'
+                    : 'assets/images/homes-by-db-horizontal-pine.svg',
+                width: 151,
                 height: 44,
                 fit: BoxFit.contain,
                 excludeFromSemantics: true,
               ),
-              const SizedBox(width: 12),
-              Container(
-                  width: 1, height: 20, color: Theme.of(context).dividerColor),
-              const SizedBox(width: 12),
-              const Text('HOMES',
-                  style: TextStyle(
-                      fontSize: 13,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w700)),
             ])),
         const Spacer(),
         IconButton(

@@ -27,20 +27,20 @@ class SimpleContentScreen extends StatelessWidget {
       ContentType.contact => (
           'Contact',
           email.isNotEmpty
-              ? 'For product support, contact dnb Homes at $email.'
+              ? 'For product support, contact Homes by db at $email.'
               : 'Find support and current contact details on the Homes website.',
         ),
       ContentType.privacy => (
           'Privacy policy',
-          'Homes processes property discovery requests and the contact details you submit for viewing requests. Favorites and minimized viewing-request records are stored locally on this device. Optional accounts synchronize Saved, Compare and account-owned Viewings. Account offers session revocation and deletion. Deletion erases synced account state and anonymizes associated operational viewing records. Verification/reset messages use a transactional email provider. Full policy: ${AppConfig.websiteUrl}/privacy',
+          'Homes by db (“Homes”) processes property discovery requests and the contact details you submit for viewing requests. Favorites and minimized viewing-request records are stored locally on this device. Optional accounts synchronize Saved, Compare and account-owned Viewings. Account offers session revocation and deletion. Deletion erases synced account state and anonymizes associated operational viewing records. Verification/reset messages use a transactional email provider. Full policy: ${AppConfig.websiteUrl}/privacy',
         ),
       ContentType.terms => (
           'Terms of service',
-          'Homes connects property seekers with representatives. Listings and viewing requests do not guarantee availability, ownership, pricing, or confirmation. Guest state is device-local; optional accounts sync supported state. Full terms: ${AppConfig.websiteUrl}/terms',
+          'Homes by db (“Homes”) connects property seekers with representatives. Listings and viewing requests do not guarantee availability, ownership, pricing, or confirmation. Guest state is device-local; optional accounts sync supported state. Full terms: ${AppConfig.websiteUrl}/terms',
         ),
       ContentType.about => (
           'About Homes',
-          'Homes is the consumer property discovery product operated by dnb Homes. It helps people discover property, assess listings, save and compare options, and request viewings.',
+          'Homes by db helps people discover property, assess listings, save and compare options, and request viewings.',
         ),
     };
     return Scaffold(

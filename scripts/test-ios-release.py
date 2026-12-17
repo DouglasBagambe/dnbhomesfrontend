@@ -55,20 +55,24 @@ class IOSReleaseTests(unittest.TestCase):
 
     def test_native_launch_bridge(self):
         storyboard = ET.parse(repo / 'ios/Runner/Base.lproj/LaunchScreen.storyboard')
-        self.assertEqual(storyboard.findall('.//imageView'), [])
-        self.assertEqual(storyboard.find('.//color[@key="backgroundColor"]').get('name'), 'HomesLaunchBackground')
+        self.assertEqual({image.get('image') for image in storyboard.findall('.//imageView')}, {'LaunchImage', 'LaunchBackground'})
+        self.assertEqual(storyboard.findall('.//animationImages'), [])
         colors = json.loads((repo / 'ios/Runner/Assets.xcassets/HomesLaunchBackground.colorset/Contents.json').read_text())['colors']
         self.assertEqual(len(colors), 2)
         for folder in ['drawable', 'drawable-v21', 'drawable-night', 'drawable-night-v21']:
             launch = ET.parse(repo / f'android/app/src/main/res/{folder}/launch_background.xml')
-            self.assertEqual(launch.findall('.//bitmap'), [])
-            self.assertEqual(launch.find('item').get('{http://schemas.android.com/apk/res/android}drawable'), '@color/homes_launch_background')
+            images = launch.findall('.//bitmap')
+            self.assertEqual([image.get('{http://schemas.android.com/apk/res/android}src') for image in images], ['@drawable/background', '@drawable/splash'])
+            self.assertEqual(images[1].get('{http://schemas.android.com/apk/res/android}gravity'), 'center')
 
         for folder in ['values-v31', 'values-night-v31']:
             styles = ET.parse(repo / f'android/app/src/main/res/{folder}/styles.xml')
             icon = styles.find('.//item[@name="android:windowSplashScreenAnimatedIcon"]')
-            self.assertEqual(icon.text, '@drawable/launch_empty_icon')
-        icon = ET.parse(repo / 'android/app/src/main/res/drawable/launch_empty_icon.xml')
-        self.assertEqual(icon.find('path').get('{http://schemas.android.com/apk/res/android}fillColor'), '#00000000')
+            self.assertEqual(icon.text, '@drawable/android12splash')
+        launch_images = json.loads((repo / 'ios/Runner/Assets.xcassets/LaunchImage.imageset/Contents.json').read_text())['images']
+        self.assertEqual(len(launch_images), 6)
+        self.assertTrue(any(image.get('appearances') for image in launch_images))
+        for image in launch_images:
+            self.assertTrue((repo / 'ios/Runner/Assets.xcassets/LaunchImage.imageset' / image['filename']).is_file())
 
 if __name__ == '__main__': unittest.main()

@@ -66,11 +66,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('approved geometry and exact bounded sequence', () {
-    expect(signaturePaths.length, 13);
-    expect(signaturePaths[5], 'M0,0 L0,100');
-    expect(signatureWordDelays.last + signatureWordDurations.last, 3635);
-    expect(signaturePaths[8], 'M138,0 A44,50 0 1 0 138,100 A44,50 0 1 0 138,0');
+  test('supplied Step and outlined lowercase signature are retained', () {
+    expect(stepRoofPath, 'M15 43L54 17L105 37');
+    expect(homesWordPath, contains('72.504102'));
+    expect(homesSignaturePath, contains('172.51685'));
+  });
+
+  testWidgets('fast bootstrap still waits for the existing one-shot window',
+      (tester) async {
+    await tester.pumpWidget(app(Future.value()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 4079));
+    expect(find.bySemanticsLabel('Entering Homes'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Entering Homes'), findsNothing);
+  });
+
+  testWidgets('bootstrap errors retain the existing completion contract',
+      (tester) async {
+    final ready = Completer<void>();
+    await tester.pumpWidget(app(ready.future));
+    ready.completeError(StateError('Local bootstrap failed'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 4080));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Entering Homes'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
   for (final size in [const Size(390, 844), const Size(1024, 768)]) {
     for (final dark in [false, true]) {

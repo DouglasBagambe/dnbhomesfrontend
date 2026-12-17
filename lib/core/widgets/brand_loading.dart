@@ -50,8 +50,8 @@ class _BrandLoadingState extends State<BrandLoading>
                         milliseconds: t * 3200,
                         dark: Theme.of(context).brightness == Brightness.dark,
                         markOnly: true,
-                        color: widget.color ??
-                            Theme.of(context).colorScheme.primary,
+                        reduced: MediaQuery.disableAnimationsOf(context),
+                        color: widget.color,
                         opacity: opacity));
               })));
 }

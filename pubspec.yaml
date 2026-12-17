@@ -16,7 +16,7 @@ publish_to: "none"
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.2+3
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -114,21 +114,23 @@ flutter:
 flutter_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/icons/dnb_icon_green.png"
-  adaptive_icon_background: "#211F22"
-  adaptive_icon_foreground: "assets/icons/dnb_icon_foreground.png"
+  remove_alpha_ios: true
+  image_path: "assets/icons/homes-app-icon.png"
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/icons/homes-adaptive-foreground.png"
   web:
     generate: false
 
 flutter_native_splash:
   color: "#ffffff"
   color_dark: "#1f1e20"
+  image: "assets/images/homes-step-mark-square-pine.png"
+  image_dark: "assets/images/homes-step-mark-square-cream.png"
   android: true
   ios: true
   web: false
-  # Keep native backgrounds plain; the animated Flutter loader owns the logo.
-  # After regenerating resources, retain @drawable/launch_empty_icon in both
-  # Android 12 styles to suppress the OS default static launcher icon.
   android_12:
     color: "#ffffff"
     color_dark: "#1f1e20"
+    image: "assets/images/homes-step-mark-square-pine.png"
+    image_dark: "assets/images/homes-step-mark-square-cream.png"
