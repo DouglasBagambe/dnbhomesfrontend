@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/update/update_checker.dart';
 import '../accounts/account_hub.dart';
 import '../compare/compare_controller.dart';
 import '../compare/presentation/compare_screen.dart';
@@ -34,6 +35,17 @@ class _AppShellState extends State<AppShell> {
   ShellTab tab = ShellTab.home;
   final visited = <ShellTab>{ShellTab.home};
 
+  @override
+  void initState() {
+    super.initState();
+    // Give Home its first frame before asking about updates.
+    if (UpdateChecker.enabled) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) UpdateChecker.maybePrompt(context);
+      });
+    }
+  }
+
   void select(ShellTab value) => setState(() {
         visited.add(value);
         tab = value;
@@ -44,8 +56,8 @@ class _AppShellState extends State<AppShell> {
     final active = tab == value;
     return switch (value) {
       ShellTab.home => HomeScreen(active: active),
-      ShellTab.map => DiscoverScreen(
-          active: active, startOnMap: true, title: 'Explore'),
+      ShellTab.map =>
+        DiscoverScreen(active: active, startOnMap: true, title: 'Explore'),
       ShellTab.reels => ToursScreen(embedded: true, active: active),
       ShellTab.saved => const FavoritesScreen(),
       ShellTab.me => const AccountHub(),
