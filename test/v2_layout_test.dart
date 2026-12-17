@@ -69,16 +69,16 @@ void main() {
     await tester.pumpWidget(HomesApp(apiClient: api));
     await tester.pumpAndSettle();
     expect(
-        requests.where((uri) => uri.queryParameters['limit'] == '20'), isEmpty);
-    await tester.tap(find.text('Discover').last);
+        requests.where((uri) => uri.queryParameters['limit'] == '50'), isEmpty);
+    await tester.tap(find.text('Map').last);
     await tester.pumpAndSettle();
-    expect(requests.where((uri) => uri.queryParameters['limit'] == '20').length,
+    expect(requests.where((uri) => uri.queryParameters['limit'] == '50').length,
         1);
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Discover').last);
+    await tester.tap(find.text('Map').last);
     await tester.pumpAndSettle();
-    expect(requests.where((uri) => uri.queryParameters['limit'] == '20').length,
+    expect(requests.where((uri) => uri.queryParameters['limit'] == '50').length,
         1);
     expect(tester.takeException(), isNull);
   });
@@ -186,13 +186,17 @@ void main() {
           await tester.pumpWidget(HomesApp(apiClient: api));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          for (final destination in ['Discover', 'Saved', 'Account', 'Home']) {
+          for (final destination in ['Map', 'Saved', 'Me', 'Home']) {
             await tester.tap(find.text(destination).last);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
-            if (destination == 'Account') {
+            if (destination == 'Me') {
               await tester.scrollUntilVisible(find.text('Viewings'), 180,
                   scrollable: find.byType(Scrollable).last);
+              // Built in the cache area is not on screen: centre it first.
+              Scrollable.ensureVisible(tester.element(find.text('Viewings')),
+                  alignment: .5);
+              await tester.pumpAndSettle();
               await tester.tap(find.text('Viewings'));
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);

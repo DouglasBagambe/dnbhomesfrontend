@@ -6,16 +6,25 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/config/app_config.dart';
 import '../../core/navigation_observer.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/open_external.dart';
 import '../favorites/favorites_controller.dart';
 import '../listings/data/listings_repository.dart';
+import '../listings/domain/property.dart';
 import '../listings/presentation/property_detail_screen.dart';
 import 'tour_video.dart';
 import 'tour_backdrop.dart';
 import 'tours_feed.dart';
 
 class ToursScreen extends StatefulWidget {
-  const ToursScreen({super.key});
+  const ToursScreen({super.key, this.embedded = false, this.active = true});
+
+  /// True when shown as the Reels tab rather than pushed over another screen.
+  final bool embedded;
+
+  /// False while another tab is showing, so nothing plays in the background.
+  final bool active;
   @override
   State<ToursScreen> createState() => _ToursScreenState();
 }
@@ -113,8 +122,17 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
     }
   }
 
+  Color accent = AppColors.brass;
+
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+  Widget build(BuildContext context) {
+    // Reels always render dark; the accent follows the app's own theme:
+    // brass for light mode, ember for dark mode.
+    accent = HomesPalette.of(context).accent;
+    return _reels(context);
+  }
+
+  Widget _reels(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
           systemNavigationBarColor: Colors.black,
           systemNavigationBarIconBrightness: Brightness.light,
@@ -162,17 +180,21 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                                 padding:
                                     const EdgeInsets.fromLTRB(8, 8, 12, 24),
                                 child: Row(children: [
-                                  IconButton(
-                                      tooltip: 'Close Reels',
-                                      onPressed: () =>
-                                          Navigator.maybePop(context),
-                                      icon: const Icon(Icons.arrow_back,
-                                          color: Colors.white)),
+                                  if (!widget.embedded)
+                                    IconButton(
+                                        tooltip: 'Close Reels',
+                                        onPressed: () =>
+                                            Navigator.maybePop(context),
+                                        icon: const Icon(Icons.arrow_back,
+                                            color: Colors.white))
+                                  else
+                                    const SizedBox(width: 12),
                                   const Text('Reels',
                                       style: TextStyle(
+                                          fontFamily: AppFonts.display,
                                           color: Colors.white,
-                                          fontSize: 21,
-                                          fontWeight: FontWeight.w700)),
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w600)),
                                   const SizedBox(width: 12),
                                   Expanded(
                                       child: TextButton.icon(
@@ -207,6 +229,17 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                                           color: Colors.white)),
                                 ]))))),
               ]))));
+  /// A WhatsApp chat with the listing's agent, pre-filled with the home.
+  Uri? _whatsapp(Property property) {
+    final number =
+        (property.agent?.whatsapp ?? '').replaceAll(RegExp(r'\D'), '');
+    if (number.length < 9) return null;
+    final link = AppConfig.propertyUrl(property.slug, property.id);
+    return Uri.https('wa.me', '/$number', {
+      'text': 'Hi, I saw "${property.title}" on Homes and I\'d like to know more. $link'
+    });
+  }
+
   Widget _empty() => SafeArea(
       child: Center(
           child: SingleChildScrollView(
@@ -299,7 +332,7 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
           key: ValueKey(clip.id),
           clip: clip,
           initialIndex: selected,
-          active: index == i && !covered,
+          active: index == i && !covered && widget.active,
           muted: muted,
           onChanged: (media) =>
               setState(() => mediaPositions[clip.id] = media)),
@@ -346,15 +379,25 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                       ]),
                       const SizedBox(height: 10),
                     ],
-                    Text(formatMoney(property.price),
+                    Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: formatMoneyParts(property.price).$1),
+                          TextSpan(
+                              text: formatMoneyParts(property.price).$2,
+                              style: const TextStyle(
+                                  fontFamily: AppFonts.body,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white70)),
+                        ]),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
+                            fontFamily: AppFonts.display,
                             color: Colors.white,
-                            fontSize: 24,
-                            height: 1.15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -.5)),
+                            fontSize: 27,
+                            height: 1.12,
+                            fontWeight: FontWeight.w600)),
                     const SizedBox(height: 7),
                     Text(property.title,
                         maxLines: short ? 1 : 2,
@@ -379,21 +422,32 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600))),
                     const SizedBox(height: 14),
-                    FilledButton.icon(
-                        onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => PropertyDetailScreen(
-                                    idOrSlug: property.id, initial: property))),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xfff7f4ee),
-                            foregroundColor: const Color(0xff123d32),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14))),
-                        icon: const Icon(Icons.north_east, size: 17),
-                        label: const Text('View property')),
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      FilledButton(
+                          onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => PropertyDetailScreen(
+                                      idOrSlug: property.id,
+                                      initial: property))),
+                          style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.canvas,
+                              foregroundColor: AppColors.brand,
+                              minimumSize: const Size(0, 46),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20)),
+                          child: const Text('View home')),
+                      if (_whatsapp(property) != null)
+                        OutlinedButton.icon(
+                            onPressed: () =>
+                                openExternal(context, _whatsapp(property)!),
+                            style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 46),
+                                side: const BorderSide(color: Colors.white54)),
+                            icon: const Icon(Icons.chat_outlined, size: 18),
+                            label: const Text('WhatsApp')),
+                    ]),
                   ],
                 )),
               )),
@@ -414,6 +468,7 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
                             selected: saved.contains(property.id),
+                            selectedColor: accent,
                             onPressed: () async {
                               try {
                                 await saved.toggle(property.id);
@@ -567,11 +622,13 @@ class _TourAction extends StatelessWidget {
       required this.icon,
       required this.onPressed,
       this.selected = false,
+      this.selectedColor = AppColors.brass,
       this.compact = false});
   final String tooltip, label;
   final IconData icon;
   final VoidCallback onPressed;
   final bool selected, compact;
+  final Color selectedColor;
   @override
   Widget build(BuildContext context) =>
       Column(mainAxisSize: MainAxisSize.min, children: [
@@ -581,7 +638,7 @@ class _TourAction extends StatelessWidget {
             style: IconButton.styleFrom(
                 backgroundColor: Colors.black.withValues(alpha: .22),
                 foregroundColor:
-                    selected ? const Color(0xff9ce0bd) : Colors.white,
+                    selected ? selectedColor : Colors.white,
                 side: const BorderSide(color: Colors.white24),
                 minimumSize: const Size(48, 48)),
             icon: Icon(icon, size: 25)),

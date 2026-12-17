@@ -40,7 +40,9 @@ void main() {
               200)));
       await tester.pumpWidget(HomesApp(apiClient: api));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Discover').last);
+      await tester.tap(find.text('Map').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grid'));
       await tester.pumpAndSettle();
       final cards = find.byWidgetPredicate(
           (w) => w is PropertyCard && w.layout == PropertyCardLayout.grid);

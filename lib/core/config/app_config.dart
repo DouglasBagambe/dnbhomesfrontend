@@ -11,11 +11,21 @@ class AppConfig {
   );
   static const String apiBaseUrl = String.fromEnvironment(
     'HOMES_API_URL',
-    defaultValue: 'https://homes-api.nilebitlabs.com/api/v1',
+    defaultValue: 'https://dnbhomesbackend-r8jx.onrender.com/api/v1',
   );
   static const String websiteUrl = String.fromEnvironment(
     'HOMES_WEBSITE_URL',
     defaultValue: 'https://dnbhomeswebsite-psi.vercel.app',
+  );
+  /// Raster map tiles. OpenStreetMap's own servers are fine at launch scale;
+  /// pass a keyed provider (e.g. MapTiler) here once traffic grows.
+  static const String mapTilesUrl = String.fromEnvironment(
+    'HOMES_MAP_TILES_URL',
+    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  );
+  static const String mapAttribution = String.fromEnvironment(
+    'HOMES_MAP_ATTRIBUTION',
+    defaultValue: '© OpenStreetMap contributors',
   );
   static const String googleWebClientId =
       String.fromEnvironment('HOMES_GOOGLE_WEB_CLIENT_ID');

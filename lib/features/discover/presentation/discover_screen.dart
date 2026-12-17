@@ -10,29 +10,43 @@ import '../../listings/presentation/property_detail_screen.dart';
 import '../../search/presentation/search_screen.dart';
 import 'filter_sheet.dart';
 import 'swipe_discovery.dart';
+import 'property_map_view.dart';
 import '../../compare/compare_controller.dart';
 import '../../compare/presentation/compare_screen.dart';
+
+enum DiscoverMode { map, grid, swipe }
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen(
       {super.key,
       this.initialQuery = const ListingQuery(),
-      this.active = true});
+      this.active = true,
+      this.startOnMap = false,
+      this.title = 'Discover'});
   final ListingQuery initialQuery;
   final bool active;
+
+  /// The Map tab opens on the map; pushed result lists open on the grid.
+  final bool startOnMap;
+  final String title;
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
-  late ListingQuery query = widget.initialQuery;
+  late ListingQuery query = widget.startOnMap
+      ? widget.initialQuery.copyWith(limit: 50)
+      : widget.initialQuery;
   final items = <Property>[];
   bool loading = true, loadingMore = false;
   ApiFailure? failure;
   int total = 0, pages = 0;
   int loadEpoch = 0;
   final scroll = ScrollController();
-  bool swipe = false;
+  late DiscoverMode mode =
+      widget.startOnMap ? DiscoverMode.map : DiscoverMode.grid;
+  bool get swipe => mode == DiscoverMode.swipe;
+  bool get fullBleed => mode != DiscoverMode.grid;
   SwipePosition swipePosition = SwipePosition();
   @override
   void initState() {
@@ -141,17 +155,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget build(BuildContext context) => Scaffold(
           body: SafeArea(
         child: BrandRefreshIndicator(
-            onRefresh: () => swipe ? Future.value() : load(refresh: true),
+            onRefresh: () => fullBleed ? Future.value() : load(refresh: true),
             child: CustomScrollView(
-              physics: swipe
+              physics: fullBleed
                   ? const NeverScrollableScrollPhysics()
                   : const AlwaysScrollableScrollPhysics(),
               controller: scroll,
               slivers: [
                 SliverAppBar(
-                  floating: !swipe,
+                  floating: !fullBleed,
                   pinned: true,
-                  title: const Text('Discover'),
+                  title: Text(widget.title),
                   actions: [
                     if (!swipe &&
                         context.watch<CompareController>().ids.length == 2)
@@ -216,7 +230,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 SliverToBoxAdapter(
                     child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                        child: swipe
+                        child: fullBleed
                             ? Row(children: [
                                 Expanded(child: _mode()),
                                 const SizedBox(width: 8),
@@ -250,7 +264,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                             .textTheme
                                             .bodyMedium)
                                   ]))),
-                if (!swipe &&
+                if (!fullBleed &&
                     [
                       query.q,
                       query.area,
@@ -309,6 +323,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       message: 'Clear a filter or try a nearby location.',
                     ),
                   )
+                else if (mode == DiscoverMode.map)
+                  SliverFillRemaining(
+                      hasScrollBody: true,
+                      child: PropertyMapView(
+                          key: ValueKey('map-$loadEpoch'),
+                          items: items,
+                          hasMore: query.page < pages,
+                          onMore: more,
+                          onOpen: _open))
                 else if (swipe)
                   SliverFillRemaining(
                       hasScrollBody: true,
@@ -364,7 +387,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             )),
       ));
 
-  Widget _mode() => SegmentedButton<bool>(
+  Widget _mode() => SegmentedButton<DiscoverMode>(
       style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
           padding: const WidgetStatePropertyAll(
@@ -373,13 +396,20 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               WidgetStatePropertyAll(Theme.of(context).textTheme.labelMedium)),
       showSelectedIcon: false,
       segments: const [
-        ButtonSegment(value: false, label: Text('Grid')),
-        ButtonSegment(value: true, label: Text('Swipe'))
+        ButtonSegment(value: DiscoverMode.map, label: Text('Map')),
+        ButtonSegment(value: DiscoverMode.grid, label: Text('Grid')),
+        ButtonSegment(value: DiscoverMode.swipe, label: Text('Swipe'))
       ],
-      selected: {swipe},
+      selected: {mode},
       onSelectionChanged: (value) {
         if (scroll.hasClients) scroll.jumpTo(0);
-        setState(() => swipe = value.single);
+        final next = value.single;
+        setState(() => mode = next);
+        // The map shows many homes at once, so fetch bigger pages for it.
+        if (next == DiscoverMode.map && query.limit < 50) {
+          query = query.copyWith(limit: 50);
+          load();
+        }
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && scroll.hasClients) scroll.jumpTo(0);
         });
@@ -409,7 +439,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return PropertyCard(
       property: item,
       layout: PropertyCardLayout.grid,
-      onTap: () => Navigator.push(
+      onTap: () => _open(item),
+    );
+  }
+
+  void _open(Property item) => Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => PropertyDetailScreen(
@@ -417,9 +451,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             initial: item,
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _SortSheet extends StatelessWidget {

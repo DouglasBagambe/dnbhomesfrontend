@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +62,7 @@ void main() {
       expect(requests, contains('/api/v1/properties/$id'));
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Browse by type'), findsOneWidget);
+      expect(find.byKey(const ValueKey('browse-type-rail')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -78,7 +79,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.byType(PropertyDetailScreen), findsNothing);
-    expect(find.text('Browse by type'), findsOneWidget);
+    expect(find.byKey(const ValueKey('browse-type-rail')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

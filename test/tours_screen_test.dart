@@ -83,7 +83,9 @@ void main() {
               }));
           await tester.pumpWidget(HomesApp(apiClient: api));
           await tester.pumpAndSettle();
-          await tester.tap(find.byTooltip('Open Reels'));
+          Finder tab(String label) => find.descendant(
+              of: find.byType(NavigationBar), matching: find.text(label));
+          await tester.tap(tab('Reels'));
           await tester.pump(const Duration(seconds: 1));
           await ticks(tester);
           expect(find.byType(ToursScreen), findsOneWidget);
@@ -153,13 +155,13 @@ void main() {
           await ticks(tester);
           expect(players.active.length, 1);
           // The metadata scrolls at large text / short heights; all actions remain reachable.
-          final view = find.text('View property').hitTestable();
+          final view = find.text('View home').hitTestable();
           if (view.evaluate().isEmpty) {
             await tester.drag(
                 find.byType(SingleChildScrollView).last, const Offset(0, -300));
             await tester.pump();
           }
-          await tester.tap(find.text('View property').hitTestable().last);
+          await tester.tap(find.text('View home').hitTestable().last);
           await tester.pump(const Duration(seconds: 1));
           await ticks(tester);
           expect(players.active, isEmpty,
@@ -169,12 +171,14 @@ void main() {
           await ticks(tester);
           expect(players.active.length, 1);
           expect(players.maximumActive, 1);
-          // Closing immersive Tours must restore root status/navigation contrast.
-          await tester.tap(find.byTooltip('Close Reels'));
+          // Leaving the Reels tab stops playback and restores root
+          // status/navigation contrast.
+          await tester.tap(tab('Home'));
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
           await ticks(tester);
-          expect(find.byType(ToursScreen), findsNothing);
+          expect(players.active, isEmpty,
+              reason: 'Reels must pause when another tab is shown');
           final systemBars =
               tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
                   find.byKey(const ValueKey('app-system-bars')));

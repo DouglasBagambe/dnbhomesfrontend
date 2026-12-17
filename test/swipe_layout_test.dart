@@ -46,7 +46,7 @@ void main() {
             200)));
     await tester.pumpWidget(HomesApp(apiClient: api));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Discover').last);
+    await tester.tap(find.text('Map').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Swipe').first);
     await tester.tap(find.text('Swipe').first);
@@ -124,7 +124,7 @@ void main() {
               }));
           await tester.pumpWidget(HomesApp(apiClient: api));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Discover').last);
+          await tester.tap(find.text('Map').last);
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Rent').first);
           await tester.tap(find.text('Rent').first);

@@ -12,7 +12,7 @@ import '../../listings/domain/property.dart';
 import '../../listings/presentation/property_carousel.dart';
 import '../../listings/presentation/property_detail_screen.dart';
 import '../../search/presentation/search_screen.dart';
-import '../../tours/tours_screen.dart';
+import '../../navigation/app_shell.dart';
 import '../../accounts/consumer_controller.dart';
 import '../../accounts/recent_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,10 +109,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+      bottom: false,
       child: BrandRefreshIndicator(
           onRefresh: () => load(refresh: true),
           child: CustomScrollView(slivers: [
             SliverToBoxAdapter(child: _topBar()),
+            SliverToBoxAdapter(child: _intro()),
             if (loading)
               const SliverToBoxAdapter(child: _LoadingHome())
             else if (failure != null)
@@ -124,63 +126,115 @@ class _HomeScreenState extends State<HomeScreen> {
             else
               ..._content()
           ])));
+
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    final part = hour < 12
+        ? 'Good morning'
+        : hour < 17
+            ? 'Good afternoon'
+            : 'Good evening';
+    final name = context.watch<ConsumerController>().user?.name.trim() ?? '';
+    final first = name.split(RegExp(r'\s+')).first;
+    return first.isEmpty ? part : '$part, $first';
+  }
+
   Widget _topBar() => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+      padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
       child: Row(children: [
         Semantics(
-            label: 'Homes',
-            child: Row(children: [
-              SvgPicture.asset(
-                Theme.of(context).brightness == Brightness.dark
-                    ? 'assets/images/homes-by-db-horizontal-cream.svg'
-                    : 'assets/images/homes-by-db-horizontal-pine.svg',
-                width: 151,
-                height: 44,
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
-              ),
-            ])),
+          label: 'Homes',
+          child: SvgPicture.asset(
+            Theme.of(context).brightness == Brightness.dark
+                ? 'assets/images/homes-by-db-horizontal-cream.svg'
+                : 'assets/images/homes-by-db-horizontal-pine.svg',
+            width: 124,
+            height: 36,
+            fit: BoxFit.contain,
+            alignment: Alignment.centerLeft,
+            excludeFromSemantics: true,
+          ),
+        ),
         const Spacer(),
         IconButton(
-            tooltip: 'Open Reels',
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ToursScreen())),
-            icon: const Icon(Icons.video_library_outlined))
+            tooltip: 'Recently viewed',
+            onPressed: recentIds.isEmpty
+                ? null
+                : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => RecentHomesScreen(ids: recentIds))),
+            icon: const Icon(Icons.history_rounded)),
       ]));
+
+  Widget _intro() {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_greeting, style: theme.textTheme.bodySmall?.copyWith(fontSize: 13)),
+        const SizedBox(height: 6),
+        Text('Find a place that feels like yours.',
+            style: theme.textTheme.displaySmall?.copyWith(
+                color: theme.brightness == Brightness.dark
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.primary)),
+        const SizedBox(height: 18),
+        _SearchPill(
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const SearchScreen()))),
+        const SizedBox(height: 14),
+        _PurposeChips(
+            onSelect: (query) => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => DiscoverScreen(initialQuery: query)))),
+      ]),
+    );
+  }
+
   List<Widget> _content() {
-    final hero = featured.isNotEmpty ? featured : latest;
     final locations = <String, Property>{};
     for (final item in [...latest, ...recommended, ...featured]) {
       final key = '${item.location.area}|${item.location.district}';
       if (item.location.shortLabel.isNotEmpty)
         locations.putIfAbsent(key, () => item);
     }
-    final shown = featured.map((p) => p.id).toSet();
+    final handpicked = featured.isNotEmpty ? featured : latest;
+    final shown = handpicked.map((p) => p.id).toSet();
     final popular = recommended.where((p) => !shown.contains(p.id)).toList();
     shown.addAll(popular.map((p) => p.id));
     final fresh = latest.where((p) => !shown.contains(p.id)).toList();
+    final videos = [...featured, ...recommended, ...latest]
+        .where((p) => p.media.any((m) => m.type == 'video'))
+        .map((p) => p.id)
+        .toSet()
+        .length;
     return [
+      if (handpicked.isEmpty)
+        const SliverToBoxAdapter(
+            child: Padding(
+                padding: EdgeInsets.only(top: 40),
+                child: AppEmptyState(
+                    icon: Icons.home_work_outlined,
+                    title: 'No homes published yet',
+                    message: 'New homes will appear here as soon as they are listed.')))
+      else
+        _section(featured.isNotEmpty ? 'Handpicked this week' : 'Fresh on Homes',
+            handpicked,
+            query: featured.isNotEmpty
+                ? const ListingQuery(featured: true)
+                : const ListingQuery(sort: ListingSort.newest)),
       SliverToBoxAdapter(
-          child: _Hero(items: hero.take(5).toList(), onTap: open)),
-      SliverToBoxAdapter(
-          child: _SearchEntry(
-              onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const SearchScreen())))),
-      SliverToBoxAdapter(
-          child: _Browse(
-              onSelect: (query) => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => DiscoverScreen(initialQuery: query))))),
-      if (featured.isNotEmpty)
-        _section('Featured homes', featured,
-            query: const ListingQuery(featured: true)),
+          child: _ReelsBanner(
+              count: videos,
+              onTap: () => ShellScope.maybeOf(context)?.select(ShellTab.reels))),
       if (popular.isNotEmpty)
         _section('Popular right now', popular,
-            subtitle: 'Verified listings to explore',
+            subtitle: 'Verified homes people are looking at',
             query:
                 const ListingQuery(verified: true, sort: ListingSort.popular)),
-      if (locations.isNotEmpty)
+      if (locations.length > 1)
         SliverToBoxAdapter(
             child: _Locations(
                 items: locations.values.take(8).toList(),
@@ -201,35 +255,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 context,
                 MaterialPageRoute(
                     builder: (_) => RecentHomesScreen(ids: recentIds)))),
-      if (fresh.isNotEmpty)
+      if (fresh.isNotEmpty && featured.isNotEmpty)
         _section('Fresh on Homes', fresh,
             query: const ListingQuery(sort: ListingSort.newest)),
-      SliverToBoxAdapter(
-          child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 30, 20, 8),
-              child: Card(
-                  child: Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.video_library_outlined),
-                            const SizedBox(height: 12),
-                            Text('Watch property videos',
-                                style: Theme.of(context).textTheme.titleLarge),
-                            const SizedBox(height: 8),
-                            const Text(
-                                'Walk through properties on video, then explore the details at your own pace.'),
-                            const SizedBox(height: 12),
-                            TextButton.icon(
-                                onPressed: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const ToursScreen())),
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                label: const Text('Explore Reels'))
-                          ]))))),
-      const SliverPadding(padding: EdgeInsets.only(bottom: 110))
+      const SliverPadding(padding: EdgeInsets.only(bottom: 40))
     ];
   }
 
@@ -239,12 +268,12 @@ class _HomeScreenState extends State<HomeScreen> {
           VoidCallback? onSeeAll}) =>
       SliverToBoxAdapter(
           child: Padding(
-              padding: const EdgeInsets.only(top: 28),
+              padding: const EdgeInsets.only(top: 30),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
                         child: Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -260,15 +289,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                     if (subtitle != null)
                                       Padding(
                                           padding:
-                                              const EdgeInsets.only(top: 4),
+                                              const EdgeInsets.only(top: 3),
                                           child: Text(subtitle,
                                               style: Theme.of(context)
                                                   .textTheme
-                                                  .bodySmall
-                                                  ?.copyWith(
-                                                      color: Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurfaceVariant)))
+                                                  .bodySmall))
                                   ])),
                               TextButton(
                                   onPressed: onSeeAll ??
@@ -280,283 +305,143 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: const Text('See all'))
                             ])),
                     const SizedBox(height: 12),
-                    items.isEmpty
-                        ? const AppEmptyState(
-                            icon: Icons.home_work_outlined,
-                            title: 'No listings yet',
-                            message: 'New properties will appear here.')
-                        : PropertyCarousel(
-                            items: items,
-                            onTap: open,
-                            padding: const EdgeInsets.symmetric(horizontal: 20))
+                    PropertyCarousel(
+                        items: items,
+                        onTap: open,
+                        padding: const EdgeInsets.symmetric(horizontal: 20))
                   ])));
 }
 
-class _Hero extends StatefulWidget {
-  const _Hero({required this.items, required this.onTap});
-  final List<Property> items;
-  final ValueChanged<Property> onTap;
-  @override
-  State<_Hero> createState() => _HeroState();
-}
-
-class _HeroState extends State<_Hero> {
-  int page = 0;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            child: SizedBox(
-              height:
-                  340 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.5),
-              child: widget.items.isEmpty
-                  ? Container(
-                      color:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.home_work_outlined, size: 36),
-                            const SizedBox(height: 24),
-                            Text("Let's find you\na home.",
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    Theme.of(context).textTheme.displaySmall),
-                            const SizedBox(height: 16),
-                            const Text(
-                                'No published homes yet. Explore property types or check back for new listings.'),
-                          ]),
-                    )
-                  : Stack(fit: StackFit.expand, children: [
-                      PageView.builder(
-                          onPageChanged: (value) =>
-                              setState(() => page = value),
-                          itemCount: widget.items.length,
-                          itemBuilder: (_, index) {
-                            final item = widget.items[index];
-                            return Semantics(
-                                label: 'Open ${item.title}',
-                                button: true,
-                                child: InkWell(
-                                    onTap: () => widget.onTap(item),
-                                    child:
-                                        Stack(fit: StackFit.expand, children: [
-                                      if (item.imageUrl != null)
-                                        CachedNetworkImage(
-                                            imageUrl: item.imageUrl!,
-                                            fit: BoxFit.cover,
-                                            memCacheWidth: 1200,
-                                            errorWidget: (_, __, ___) =>
-                                                const ColoredBox(
-                                                    color: AppColors.deep))
-                                      else
-                                        const ColoredBox(color: AppColors.deep),
-                                      const DecoratedBox(
-                                          decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                  begin: Alignment.topCenter,
-                                                  end: Alignment.bottomCenter,
-                                                  colors: [
-                                            Color(0x66123D32),
-                                            Color(0xDD0B2A22)
-                                          ]))),
-                                      Padding(
-                                          padding: const EdgeInsets.all(24),
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                const Text(
-                                                    'PROPERTY DISCOVERY IN UGANDA',
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 11,
-                                                        letterSpacing: 1.2,
-                                                        fontWeight:
-                                                            FontWeight.w600)),
-                                                const SizedBox(height: 16),
-                                                Text("Let's find you\na home.",
-                                                    maxLines: 3,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .displaySmall
-                                                        ?.copyWith(
-                                                            color:
-                                                                Colors.white)),
-                                                const Spacer(),
-                                                Text(item.title,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 16,
-                                                        fontWeight:
-                                                            FontWeight.w600)),
-                                                const SizedBox(height: 24),
-                                              ])),
-                                    ])));
-                          }),
-                      Positioned(
-                          right: 24,
-                          bottom: 16,
-                          child: Text('${page + 1} / ${widget.items.length}',
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 12))),
-                    ]),
-            )),
-      );
-}
-
-class _SearchEntry extends StatelessWidget {
-  const _SearchEntry({required this.onTap});
+class _SearchPill extends StatelessWidget {
+  const _SearchPill({required this.onTap});
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = HomesPalette.of(context);
+    return Semantics(
+      button: true,
+      label: 'Search by area, neighbourhood or property',
       child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: theme.colorScheme.surface,
+        shape: StadiumBorder(side: BorderSide(color: palette.line)),
+        elevation: theme.brightness == Brightness.dark ? 0 : 1.5,
+        shadowColor: const Color(0x2217382F),
         child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(children: [
-                  Icon(Icons.search,
-                      color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: Text('Area, neighbourhood or property',
-                          style: Theme.of(context).textTheme.bodyMedium)),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward, size: 20),
-                ]))),
-      ));
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 7, 7, 7),
+            child: ExcludeSemantics(
+              child: Row(children: [
+                Icon(Icons.search_rounded, color: theme.colorScheme.onSurface),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Text('Kololo, Ntinda, Muyenga…',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge
+                            ?.copyWith(color: palette.muted))),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                      color: theme.colorScheme.primary, shape: BoxShape.circle),
+                  child: Icon(Icons.tune_rounded,
+                      size: 19, color: theme.colorScheme.onPrimary),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _Browse extends StatelessWidget {
-  const _Browse({required this.onSelect});
+class _PurposeChips extends StatelessWidget {
+  const _PurposeChips({required this.onSelect});
   final ValueChanged<ListingQuery> onSelect;
   @override
   Widget build(BuildContext context) {
-    final items = [
-      ('Rent', Icons.key_outlined, const ListingQuery(purpose: 'rent')),
-      ('Buy', Icons.sell_outlined, const ListingQuery(purpose: 'sale')),
-      (
-        'Short Stay',
-        Icons.bed_outlined,
-        const ListingQuery(purpose: 'short_stay')
-      ),
-      ('Land', Icons.landscape_outlined, const ListingQuery(type: 'land')),
-      (
-        'Commercial',
-        Icons.storefront_outlined,
-        const ListingQuery(type: 'commercial')
-      ),
+    const items = [
+      ('Rent', ListingQuery(purpose: 'rent')),
+      ('Buy', ListingQuery(purpose: 'sale')),
+      ('Short stay', ListingQuery(purpose: 'short_stay')),
+      ('Land', ListingQuery(type: 'land')),
+      ('Commercial', ListingQuery(type: 'commercial')),
     ];
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final labelStyle = theme.textTheme.labelMedium?.copyWith(
-      fontWeight: FontWeight.w600,
-      fontFamily: 'Roboto',
-      letterSpacing: 0,
-      color: colors.onSurface,
-    );
-    // Keep the five destinations on one rail, with room to scroll on compact
-    // screens or when larger accessibility text needs wider touch targets.
-    final textPainter = TextPainter(
-      text: TextSpan(text: 'Commercial', style: labelStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final minimumWidth = (textPainter.width + 4).clamp(64.0, double.infinity);
-    textPainter.dispose();
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text('Browse by type', style: theme.textTheme.headlineSmall),
+    return SingleChildScrollView(
+      key: const ValueKey('browse-type-rail'),
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          ActionChip(
+            label: Text(items[i].$1),
+            onPressed: () => onSelect(items[i].$2),
           ),
-          const SizedBox(height: 16),
-          LayoutBuilder(builder: (context, constraints) {
-            final availableWidth = constraints.maxWidth - 40;
-            final itemWidth = ((availableWidth - 16) / items.length)
-                .clamp(minimumWidth, double.infinity);
-            return SingleChildScrollView(
-              key: const ValueKey('browse-type-rail'),
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var index = 0; index < items.length; index++) ...[
-                    if (index > 0) const SizedBox(width: 4),
-                    SizedBox(
-                      width: itemWidth,
-                      child: Semantics(
-                        button: true,
-                        label: items[index].$1,
-                        onTap: () => onSelect(items[index].$3),
-                        child: ExcludeSemantics(
-                          child: Material(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => onSelect(items[index].$3),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        color: colors.primary
-                                            .withValues(alpha: .06),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: colors.primary
-                                              .withValues(alpha: .10),
-                                        ),
-                                      ),
-                                      child: Icon(items[index].$2,
-                                          size: 24, color: colors.primary),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(items[index].$1,
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        style: labelStyle),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }),
         ],
+      ]),
+    );
+  }
+}
+
+class _ReelsBanner extends StatelessWidget {
+  const _ReelsBanner({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomesPalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+      child: Material(
+        color: dark ? AppColors.darkRaised : AppColors.brand,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration:
+                    BoxDecoration(color: palette.accent, shape: BoxShape.circle),
+                child: Icon(Icons.play_arrow_rounded,
+                    color: dark ? AppColors.onEmber : AppColors.brand, size: 26),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          count > 1
+                              ? 'Walk through $count homes in Reels'
+                              : 'Walk through homes in Reels',
+                          style: const TextStyle(
+                              fontFamily: AppFonts.body,
+                              color: AppColors.canvas,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 3),
+                      Text('Video tours, one swipe at a time',
+                          style: TextStyle(
+                              fontFamily: AppFonts.body,
+                              color: AppColors.canvas.withValues(alpha: .72),
+                              fontSize: 12.5)),
+                    ]),
+              ),
+              Icon(Icons.chevron_right_rounded,
+                  color: AppColors.canvas.withValues(alpha: .8)),
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -572,16 +457,16 @@ class _Locations extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text('Find your neighbourhood',
+            child: Text('Neighbourhoods',
                 style: Theme.of(context).textTheme.headlineSmall)),
-        const SizedBox(height: 6),
-        const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text('Explore the places you could call home.')),
-        const SizedBox(height: 14),
+        const SizedBox(height: 3),
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text('Places you could call home',
+                style: Theme.of(context).textTheme.bodySmall)),
+        const SizedBox(height: 12),
         SizedBox(
-            height:
-                116 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.8),
+            height: 150,
             child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -589,47 +474,73 @@ class _Locations extends StatelessWidget {
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (_, i) {
                   final place = items[i].location;
-                  return SizedBox(
-                      width: 184,
-                      child: Card(
+                  final image = items[i].imageUrl;
+                  return Semantics(
+                    button: true,
+                    label: 'Homes in ${place.shortLabel}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: SizedBox(
+                        width: 132,
+                        child: Material(
+                          color: AppColors.deep,
                           child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => onTap(items[i]),
-                              child: Padding(
-                                  padding: const EdgeInsets.all(16),
+                            onTap: () => onTap(items[i]),
+                            child: Stack(fit: StackFit.expand, children: [
+                              if (image != null)
+                                CachedNetworkImage(
+                                    imageUrl: image,
+                                    fit: BoxFit.cover,
+                                    memCacheWidth: 400,
+                                    errorWidget: (_, __, ___) =>
+                                        const SizedBox.shrink()),
+                              const DecoratedBox(
+                                  decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                    Color(0x000B1A16),
+                                    Color(0xD90B1A16)
+                                  ]))),
+                              Positioned(
+                                left: 12,
+                                right: 10,
+                                bottom: 12,
+                                child: ExcludeSemantics(
                                   child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Row(children: [
-                                          const Icon(Icons.location_on_outlined,
-                                              size: 20),
-                                          const Spacer(),
-                                          Icon(Icons.north_east,
-                                              size: 18,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurfaceVariant)
-                                        ]),
-                                        const Spacer(),
                                         Text(
                                             place.area.isEmpty
                                                 ? place.district
                                                 : place.area,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium),
+                                            style: const TextStyle(
+                                                fontFamily: AppFonts.display,
+                                                color: Colors.white,
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.w600)),
                                         if (place.area.isNotEmpty &&
                                             place.district.isNotEmpty)
                                           Text(place.district,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall),
-                                      ])))));
+                                              style: const TextStyle(
+                                                  fontFamily: AppFonts.body,
+                                                  color: Colors.white70,
+                                                  fontSize: 12)),
+                                      ]),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
                 })),
       ]));
 }
