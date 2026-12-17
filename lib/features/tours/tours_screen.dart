@@ -9,9 +9,9 @@ import '../../core/navigation_observer.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/open_external.dart';
+import '../../core/utils/whatsapp.dart';
 import '../favorites/favorites_controller.dart';
 import '../listings/data/listings_repository.dart';
-import '../listings/domain/property.dart';
 import '../listings/presentation/property_detail_screen.dart';
 import 'tour_video.dart';
 import 'tour_backdrop.dart';
@@ -230,16 +230,6 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                                 ]))))),
               ]))));
   /// A WhatsApp chat with the listing's agent, pre-filled with the home.
-  Uri? _whatsapp(Property property) {
-    final number =
-        (property.agent?.whatsapp ?? '').replaceAll(RegExp(r'\D'), '');
-    if (number.length < 9) return null;
-    final link = AppConfig.propertyUrl(property.slug, property.id);
-    return Uri.https('wa.me', '/$number', {
-      'text': 'Hi, I saw "${property.title}" on Homes and I\'d like to know more. $link'
-    });
-  }
-
   Widget _empty() => SafeArea(
       child: Center(
           child: SingleChildScrollView(
@@ -437,10 +427,10 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 20)),
                           child: const Text('View home')),
-                      if (_whatsapp(property) != null)
+                      if (whatsappLink(property) != null)
                         OutlinedButton.icon(
                             onPressed: () =>
-                                openExternal(context, _whatsapp(property)!),
+                                openExternal(context, whatsappLink(property)!),
                             style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size(0, 46),

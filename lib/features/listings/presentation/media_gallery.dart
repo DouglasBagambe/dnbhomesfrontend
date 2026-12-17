@@ -119,17 +119,29 @@ class _MediaGalleryState extends State<MediaGallery> {
                             widget.media.length),
                     icon: const Icon(Icons.chevron_left)),
               const SizedBox(width: 4),
-              Expanded(
+              Flexible(
+                  flex: 6,
                   child: Container(
-                      padding: const EdgeInsets.all(8),
-                      color: Colors.black87,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: .55),
+                          borderRadius: BorderRadius.circular(999)),
                       child: Text(
-                          '${index + 1} / ${widget.media.length} · ${widget.media[index].type == "video" ? "Video" : "Image"}\n$images images · ${widget.media.length - images} videos',
+                          '${index + 1} / ${widget.media.length} · ${widget.media[index].type == "video" ? "Video" : "Image"}  ·  $images images · ${widget.media.length - images} videos',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 12)))),
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)))),
+              const Spacer(),
               if (!widget.fullscreen)
                 IconButton.filled(
                     tooltip: 'Open full gallery',
+                    style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: .92),
+                        foregroundColor: Colors.black87),
                     onPressed: fullscreen,
                     icon: const Icon(Icons.fullscreen)),
               if (widget.fullscreen)

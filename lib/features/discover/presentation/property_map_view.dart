@@ -30,6 +30,15 @@ List<double> _saturate(double s, {double scale = 1, double offset = 0}) {
 final _lightTiles = ColorFilter.matrix(_saturate(.45));
 final _darkTiles = ColorFilter.matrix(_saturate(0, scale: -.6, offset: 160));
 
+/// The app's map tiles, toned for the current theme.
+TileLayer homesTileLayer({required bool dark}) => TileLayer(
+      urlTemplate: AppConfig.mapTilesUrl,
+      userAgentPackageName: 'com.nilebitlabs.dnbhomes',
+      maxZoom: 19,
+      tileBuilder: (context, tile, _) => ColorFiltered(
+          colorFilter: dark ? _darkTiles : _lightTiles, child: tile),
+    );
+
 /// Homes close together on screen share one pin.
 class _Group {
   _Group(this.key);
@@ -178,13 +187,7 @@ class _PropertyMapViewState extends State<PropertyMapView> {
         mapController: controller,
         options: options,
         children: [
-          TileLayer(
-            urlTemplate: AppConfig.mapTilesUrl,
-            userAgentPackageName: 'com.nilebitlabs.dnbhomes',
-            maxZoom: 19,
-            tileBuilder: (context, tile, _) => ColorFiltered(
-                colorFilter: dark ? _darkTiles : _lightTiles, child: tile),
-          ),
+          homesTileLayer(dark: dark),
           MarkerLayer(
             markers: [
               for (final g in all)
