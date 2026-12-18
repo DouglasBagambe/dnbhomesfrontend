@@ -620,6 +620,21 @@ class _TourMediaState extends State<_TourMedia>
     }
   }
 
+  int get videoCount => media.where((m) => m.type == 'video').length;
+
+  /// Homes with several clips play them back to back, then start over.
+  void _nextClip() {
+    if (!mounted) return;
+    final next = index + 1 < videoCount ? index + 1 : 0;
+    if (next == 0) {
+      controller.jumpToPage(0);
+    } else {
+      controller.nextPage(
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic);
+    }
+  }
+
   void _toggle() {
     if (!onPhoto) return;
     setState(() => paused = !paused);
@@ -664,6 +679,7 @@ class _TourMediaState extends State<_TourMedia>
                         url: item.url,
                         active: widget.active && index == m,
                         muted: widget.muted,
+                        onEnded: videoCount > 1 ? _nextClip : null,
                         backdropUrl: widget.clip.property.imageUrl)
                     : _KenBurnsPhoto(
                         key: ValueKey('${widget.clip.id}:${item.url}'),

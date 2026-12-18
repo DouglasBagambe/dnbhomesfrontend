@@ -12,10 +12,14 @@ class TourVideo extends StatefulWidget {
       required this.active,
       required this.muted,
       this.backdropUrl,
+      this.onEnded,
       this.controllerFactory});
   final String url;
   final String? backdropUrl;
   final bool active, muted;
+
+  /// When set, the clip plays once and this is called at its end instead of looping.
+  final VoidCallback? onEnded;
   final VideoPlayerController Function(String)? controllerFactory;
   @override
   State<TourVideo> createState() => _TourVideoState();
@@ -27,7 +31,7 @@ class _TourVideoState extends State<TourVideo> with WidgetsBindingObserver {
   Completer<void>? initializationCancelled;
   Timer? initializationTimeout;
   int generation = 0;
-  bool foreground = true, paused = false, failed = false;
+  bool foreground = true, paused = false, failed = false, ended = false;
   Duration position = Duration.zero;
   @override
   void initState() {
@@ -129,7 +133,17 @@ class _TourVideoState extends State<TourVideo> with WidgetsBindingObserver {
         }
       }
       if (!shouldPlay || token != generation || player != current) return;
-      await current.setLooping(true);
+      await current.setLooping(widget.onEnded == null);
+      ended = false;
+      current.addListener(() {
+        final v = current.value, done = widget.onEnded;
+        if (done == null || ended || player != current || !v.isInitialized) return;
+        if (!v.isPlaying && v.duration > Duration.zero &&
+            v.position >= v.duration - const Duration(milliseconds: 250)) {
+          ended = true;
+          done();
+        }
+      });
       await current.setVolume(widget.muted ? 0 : 1);
       if (position > Duration.zero && position < current.value.duration)
         await current.seekTo(position);
