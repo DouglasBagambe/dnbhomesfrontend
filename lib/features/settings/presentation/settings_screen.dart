@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../../core/state/theme_controller.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/utils/open_external.dart';
 import 'simple_content_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -60,6 +61,7 @@ class SettingsScreen extends StatelessWidget {
                 'Who we are and what we stand for', ContentType.about),
             const _VersionTile(),
           ]),
+          const _MadeBy(),
         ],
       ),
     );
@@ -278,4 +280,40 @@ class _Header extends StatelessWidget {
               ),
         ),
       );
+}
+
+class _MadeBy extends StatelessWidget {
+  const _MadeBy();
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = HomesPalette.of(context).muted;
+    final base = Theme.of(context)
+        .textTheme
+        .labelSmall
+        ?.copyWith(color: muted.withValues(alpha: .7), letterSpacing: .3);
+    return Padding(
+      padding: const EdgeInsets.only(top: 28, bottom: 8),
+      child: Center(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          onTap: () =>
+              openExternal(context, Uri.parse('https://nilebitlabs.com')),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text.rich(
+              TextSpan(style: base, children: [
+                const TextSpan(text: 'Crafted in Kampala by '),
+                TextSpan(
+                    text: 'Nilebit Labs',
+                    style: base?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: muted)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -27,7 +27,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     defaultConfig {
         applicationId = "com.nilebitlabs.dnbhomes"
-        manifestPlaceholders["homesLinkHost"] = System.getenv("HOMES_LINK_HOST") ?: "dnbhomeswebsite-psi.vercel.app"
+        manifestPlaceholders["homesLinkHost"] = System.getenv("HOMES_LINK_HOST") ?: "homes.nilebitlabs.com"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -114,7 +114,7 @@ gradle.taskGraph.whenReady {
                 website.userInfo == null && website.query == null && website.fragment == null && website.path in listOf("", "/")) {
                 "Production requires an explicit public HTTPS HOMES_WEBSITE_URL origin"
             }
-            check((System.getenv("HOMES_LINK_HOST") ?: "dnbhomeswebsite-psi.vercel.app") == websiteHost) {
+            check((System.getenv("HOMES_LINK_HOST") ?: "homes.nilebitlabs.com") == websiteHost) {
                 "HOMES_LINK_HOST must match HOMES_WEBSITE_URL for production App Links"
             }
         }
