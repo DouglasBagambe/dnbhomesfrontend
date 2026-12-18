@@ -12,6 +12,7 @@ import '../../core/utils/open_external.dart';
 import '../../core/utils/whatsapp.dart';
 import '../favorites/favorites_controller.dart';
 import '../listings/data/listings_repository.dart';
+import '../listings/domain/property.dart';
 import '../listings/presentation/property_detail_screen.dart';
 import 'tour_video.dart';
 import 'tour_backdrop.dart';
@@ -229,6 +230,7 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                                           color: Colors.white)),
                                 ]))))),
               ]))));
+
   /// A WhatsApp chat with the listing's agent, pre-filled with the home.
   Widget _empty() => SafeArea(
       child: Center(
@@ -256,10 +258,10 @@ class _ToursScreenState extends State<ToursScreen> with RouteAware {
                 Text(
                     feed.error ??
                         (feed.busy
-                            ? 'Looking for property videos.'
+                            ? 'Looking for homes to show you.'
                             : feed.location != null
-                                ? 'No property videos found here yet. Try another location.'
-                                : 'Property videos will appear here when listings include videos.'),
+                                ? 'No homes to show here yet. Try another location.'
+                                : 'Homes will appear here as soon as they are listed.'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70, height: 1.5)),
                 if (!feed.busy) ...[
@@ -562,47 +564,206 @@ class _TourMedia extends StatefulWidget {
   State<_TourMedia> createState() => _TourMediaState();
 }
 
-class _TourMediaState extends State<_TourMedia> {
+class _TourMediaState extends State<_TourMedia>
+    with SingleTickerProviderStateMixin {
+  /// How long each photo holds before the carousel moves on, like a
+  /// TikTok photo post with no sound.
+  static const photoDuration = Duration(milliseconds: 4500);
   late final controller = PageController(initialPage: widget.initialIndex);
+  late final clock = AnimationController(vsync: this, duration: photoDuration)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed) _advance();
+    });
   late int index = widget.initialIndex;
+  bool paused = false, holding = false;
+
+  List<PropertyMedia> get media => widget.clip.media;
+  bool get onPhoto => media[index].type != 'video';
+  bool get running => widget.active && onPhoto && !paused && !holding;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync(restart: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TourMedia old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) {
+      if (!widget.active) paused = false;
+      _sync(restart: widget.active);
+    }
+  }
+
+  void _sync({bool restart = false}) {
+    if (restart) clock.value = 0;
+    if (running) {
+      clock.forward();
+    } else {
+      clock.stop();
+    }
+  }
+
+  void _advance() {
+    if (!mounted || media.length < 2) {
+      if (mounted && running) clock.forward(from: 0);
+      return;
+    }
+    final next = (index + 1) % media.length;
+    if (next == 0) {
+      controller.jumpToPage(0);
+    } else {
+      controller.nextPage(
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _toggle() {
+    if (!onPhoto) return;
+    setState(() => paused = !paused);
+    _sync();
+  }
+
+  void _hold(bool value) {
+    if (!onPhoto) return;
+    setState(() => holding = value);
+    _sync();
+  }
+
   @override
   void dispose() {
+    clock.dispose();
     controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => PageView.builder(
-      controller: controller,
-      itemCount: widget.clip.media.length,
-      onPageChanged: (value) {
-        setState(() => index = value);
-        widget.onChanged(value);
-      },
-      itemBuilder: (_, m) {
-        final media = widget.clip.media[m];
-        return media.type == 'video'
-            ? TourVideo(
-                key: ValueKey('${widget.clip.id}:${media.url}'),
-                url: media.url,
-                active: widget.active && index == m,
-                muted: widget.muted,
-                backdropUrl: widget.clip.property.imageUrl)
-            : Stack(fit: StackFit.expand, children: [
-                TourBackdrop(imageUrl: media.url),
-                CachedNetworkImage(
-                    imageUrl: media.url,
-                    fit: BoxFit.contain,
-                    placeholder: (_, __) =>
-                        const Center(child: BrandLoading(color: Colors.white)),
-                    errorWidget: (_, __, ___) => const Center(
-                        child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text('Photo unavailable · swipe for more',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.white70))))),
-              ]);
-      });
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        GestureDetector(
+          onTap: _toggle,
+          onLongPressStart: (_) => _hold(true),
+          onLongPressEnd: (_) => _hold(false),
+          child: PageView.builder(
+              controller: controller,
+              itemCount: media.length,
+              onPageChanged: (value) {
+                setState(() {
+                  index = value;
+                  paused = false;
+                });
+                _sync(restart: true);
+                widget.onChanged(value);
+              },
+              itemBuilder: (_, m) {
+                final item = media[m];
+                return item.type == 'video'
+                    ? TourVideo(
+                        key: ValueKey('${widget.clip.id}:${item.url}'),
+                        url: item.url,
+                        active: widget.active && index == m,
+                        muted: widget.muted,
+                        backdropUrl: widget.clip.property.imageUrl)
+                    : _KenBurnsPhoto(
+                        key: ValueKey('${widget.clip.id}:${item.url}'),
+                        url: item.url,
+                        progress: index == m ? clock : null,
+                        reverse: m.isOdd);
+              }),
+        ),
+        if (media.length > 1)
+          Positioned(
+              top: MediaQuery.paddingOf(context).top + 66,
+              left: 14,
+              right: 14,
+              child: IgnorePointer(
+                  child: AnimatedBuilder(
+                      animation: clock,
+                      builder: (_, __) => _Segments(
+                          count: media.length,
+                          index: index,
+                          progress: onPhoto ? clock.value : 1)))),
+        if (paused && onPhoto)
+          const IgnorePointer(
+              child: Center(
+                  child: DecoratedBox(
+                      decoration: BoxDecoration(
+                          color: Color(0x66000000), shape: BoxShape.circle),
+                      child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Icon(Icons.pause_rounded,
+                              color: Colors.white, size: 40))))),
+      ]);
+}
+
+/// Thin story-style progress segments: done, current (filling), upcoming.
+class _Segments extends StatelessWidget {
+  const _Segments(
+      {required this.count, required this.index, required this.progress});
+  final int count, index;
+  final double progress;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: SizedBox(
+                      height: 2.5,
+                      child: LinearProgressIndicator(
+                          value: i < index
+                              ? 1
+                              : i == index
+                                  ? progress
+                                  : 0,
+                          backgroundColor: Colors.white24,
+                          color: Colors.white)))),
+        ],
+      ]);
+}
+
+/// A photo that slowly pans and zooms while it is on screen. Fills the frame
+/// (cover) so landscape listing photos read as full-screen reels; the pan
+/// travels across the width so the whole room is seen.
+class _KenBurnsPhoto extends StatelessWidget {
+  const _KenBurnsPhoto(
+      {super.key, required this.url, this.progress, this.reverse = false});
+  final String url;
+  final Animation<double>? progress;
+  final bool reverse;
+  Widget _image(Alignment alignment) => CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      alignment: alignment,
+      placeholder: (_, __) =>
+          const Center(child: BrandLoading(color: Colors.white)),
+      errorWidget: (_, __, ___) => const Center(
+          child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('Photo unavailable · swipe for more',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70)))));
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = progress;
+    return Stack(fit: StackFit.expand, children: [
+      TourBackdrop(imageUrl: url),
+      if (motion == null)
+        _image(Alignment(reverse ? .8 : -.8, 0))
+      else
+        AnimatedBuilder(
+            animation: motion,
+            builder: (_, __) {
+              final t = Curves.easeInOutSine.transform(motion.value);
+              final x = reverse ? .8 - 1.6 * t : -.8 + 1.6 * t;
+              return Transform.scale(
+                  scale: 1.02 + .06 * t, child: _image(Alignment(x, 0)));
+            }),
+    ]);
+  }
 }
 
 class _TourAction extends StatelessWidget {
@@ -627,8 +788,7 @@ class _TourAction extends StatelessWidget {
             onPressed: onPressed,
             style: IconButton.styleFrom(
                 backgroundColor: Colors.black.withValues(alpha: .22),
-                foregroundColor:
-                    selected ? selectedColor : Colors.white,
+                foregroundColor: selected ? selectedColor : Colors.white,
                 side: const BorderSide(color: Colors.white24),
                 minimumSize: const Size(48, 48)),
             icon: Icon(icon, size: 25)),

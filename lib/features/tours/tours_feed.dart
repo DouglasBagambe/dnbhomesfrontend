@@ -8,6 +8,10 @@ class TourClip {
   final Property property;
   final List<PropertyMedia> media;
   String get id => property.id;
+
+  /// A photo post (like TikTok photo mode): no video, so the photos play as
+  /// an auto-advancing, swipeable carousel.
+  bool get isPhotoPost => !media.any((m) => m.type == 'video');
 }
 
 class TourLocation {
@@ -17,7 +21,8 @@ class TourLocation {
   String get key => '$area|$district';
 }
 
-/// Scans real published inventory incrementally. Photo-only properties never enter this feed.
+/// Scans real published inventory incrementally. Listings with video become
+/// video reels; photo-only listings become photo posts.
 /// Replace the page source with a dedicated feed API later without changing UI.
 class ToursFeed extends ChangeNotifier {
   ToursFeed(this.repository, {Random? random}) : random = random ?? Random();
@@ -31,22 +36,43 @@ class ToursFeed extends ChangeNotifier {
   String? error;
   int page = 0, _epoch = 0;
 
-  static List<TourClip> videos(Iterable<Property> properties) => [
+  /// Every published listing with at least one safe photo or video.
+  /// Videos come first inside a reel, then photos, without duplicates.
+  static List<TourClip> reels(Iterable<Property> properties) => [
         for (final property in properties)
-          if (property.status == 'published' &&
-              property.media.any((m) => m.type == 'video' && _safeUrl(m.url)))
-            TourClip(
-                property,
-                List.unmodifiable([
-                  ...property.media
-                      .where((m) => m.type == 'video' && _safeUrl(m.url)),
-                  ...property.media
-                      .where((m) => m.type == 'image' && _safeUrl(m.url)),
-                ].fold<List<PropertyMedia>>([], (all, media) {
-                  if (!all.any((m) => m.url == media.url)) all.add(media);
-                  return all;
-                }))),
+          if (property.status == 'published')
+            if (_media(property) case final media when media.isNotEmpty)
+              TourClip(property, List.unmodifiable(media)),
       ];
+
+  /// Only listings that include a video.
+  static List<TourClip> videos(Iterable<Property> properties) =>
+      reels(properties).where((clip) => !clip.isPhotoPost).toList();
+
+  static List<PropertyMedia> _media(Property property) => [
+        ...property.media.where((m) => m.type == 'video' && _safeUrl(m.url)),
+        ...property.media.where((m) => m.type == 'image' && _safeUrl(m.url)),
+      ].fold<List<PropertyMedia>>([], (all, media) {
+        if (!all.any((m) => m.url == media.url)) all.add(media);
+        return all;
+      });
+
+  /// Shuffles a batch, then spaces photo posts between video reels so the
+  /// feed opens on motion and never runs several photo posts in a row.
+  List<TourClip> _mix(List<TourClip> batch) {
+    final videos = batch.where((c) => !c.isPhotoPost).toList()..shuffle(random);
+    final photos = batch.where((c) => c.isPhotoPost).toList()..shuffle(random);
+    if (videos.isEmpty) return photos;
+    final mixed = <TourClip>[];
+    final gap = max(2, (videos.length / max(1, photos.length)).floor());
+    for (var i = 0; i < videos.length; i++) {
+      mixed.add(videos[i]);
+      if ((i + 1) % gap == 0 && photos.isNotEmpty)
+        mixed.add(photos.removeAt(0));
+    }
+    return mixed..addAll(photos);
+  }
+
   static bool _safeUrl(String value) {
     final uri = Uri.tryParse(value);
     return uri != null &&
@@ -95,10 +121,8 @@ class ToursFeed extends ChangeNotifier {
               TourLocation(property.location.area, property.location.district);
           if (place.label.isNotEmpty) locations[place.key] = place;
         }
-        final batch = videos(result.items)
-            .where((c) => _seen.add(c.id))
-            .toList()
-          ..shuffle(random);
+        final batch =
+            _mix(reels(result.items).where((c) => _seen.add(c.id)).toList());
         clips.addAll(batch);
         if (batch.isNotEmpty || !hasMore) break;
       }

@@ -121,6 +121,18 @@ Future<void> ticks(WidgetTester tester) async {
 }
 
 void main() {
+  test('Photo-only listings become photo posts after video reels', () {
+    final all = ToursFeed.reels([
+      Property.fromJson(listing('a')),
+      Property.fromJson(listing('b', media: [
+        {'type': 'image', 'url': 'https://media.homes.test/b.jpg'}
+      ])),
+      Property.fromJson(listing('e', media: [])),
+    ]);
+    expect(all.map((c) => c.id), ['a', 'b']);
+    expect(all.first.isPhotoPost, false);
+    expect(all.last.isPhotoPost, true);
+  });
   test(
       'Tours groups properties, prioritizes videos and never invents a video from photos',
       () {
@@ -139,7 +151,7 @@ void main() {
     expect(clips.single.property.id, 'a');
   });
   test(
-      'Sparse catalogue scans past photo-only pages and duplicate IDs stay out',
+      'Sparse catalogue scans past media-less pages and duplicate IDs stay out',
       () async {
     final feed = source((r) async {
       final page = int.parse(r.url.queryParameters['page']!);
