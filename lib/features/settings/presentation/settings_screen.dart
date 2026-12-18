@@ -378,7 +378,7 @@ class _MadeBy extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Text.rich(
               TextSpan(style: base, children: [
-                const TextSpan(text: 'Crafted in Kampala by '),
+                const TextSpan(text: 'Crafted by '),
                 TextSpan(
                     text: 'Nilebit Labs',
                     style: base?.copyWith(
