@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import '../../../core/state/theme_controller.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/update/update_checker.dart';
 import '../../../core/utils/open_external.dart';
 import 'simple_content_screen.dart';
 
@@ -197,32 +198,106 @@ class _Preview extends StatelessWidget {
   }
 }
 
-class _VersionTile extends StatelessWidget {
+enum _UpdateState { checking, upToDate, available, offline }
+
+/// Shows the installed version and checks the website feed, so someone who
+/// tapped "Later" on the update prompt can still update from here.
+class _VersionTile extends StatefulWidget {
   const _VersionTile();
   @override
-  Widget build(BuildContext context) => FutureBuilder<PackageInfo>(
-        future: PackageInfo.fromPlatform().catchError(
-            (_) => PackageInfo(
-                appName: 'Homes',
-                packageName: '',
-                version: '',
-                buildNumber: '')),
-        builder: (context, snap) {
-          final info = snap.data;
-          final version = info == null || info.version.isEmpty
-              ? ''
-              : '${info.version} (${info.buildNumber})';
-          return ListTile(
-            leading: const _Badge(Icons.tag),
-            title: const Text('Version'),
-            trailing: Text(version,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: HomesPalette.of(context).muted)),
-          );
-        },
-      );
+  State<_VersionTile> createState() => _VersionTileState();
+}
+
+class _VersionTileState extends State<_VersionTile> {
+  String _version = '';
+  _UpdateState _state = _UpdateState.checking;
+  AppRelease? _release;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+    _check();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted && info.version.isNotEmpty) {
+        setState(() => _version = '${info.version} (${info.buildNumber})');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _check({bool announce = false}) async {
+    if (!UpdateChecker.enabled) {
+      if (mounted) setState(() => _state = _UpdateState.upToDate);
+      return;
+    }
+    if (mounted) setState(() => _state = _UpdateState.checking);
+    final release = await UpdateChecker.fetchLatest();
+    var current = 0;
+    try {
+      current = await UpdateChecker.installedBuild();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _release = release;
+      _state = release == null
+          ? _UpdateState.offline
+          : release.versionCode > current
+              ? _UpdateState.available
+              : _UpdateState.upToDate;
+    });
+    if (announce && _state != _UpdateState.available) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_state == _UpdateState.offline
+              ? 'Could not check for updates. Check your connection.'
+              : 'You have the latest version of Homes.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomesPalette.of(context);
+    final muted = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(color: palette.muted);
+    final release = _release;
+    final available = _state == _UpdateState.available && release != null;
+    final subtitle = switch (_state) {
+      _UpdateState.checking => 'Checking for updates…',
+      _UpdateState.available => 'Version ${release?.versionName} is ready',
+      _UpdateState.offline => 'Tap to check for updates',
+      _UpdateState.upToDate => 'Up to date · tap to check again',
+    };
+    return ListTile(
+      leading: _Badge(available ? Icons.system_update_outlined : Icons.tag),
+      title: Text(_version.isEmpty ? 'Version' : 'Version $_version'),
+      subtitle: Text(subtitle,
+          style: available
+              ? muted?.copyWith(
+                  color: palette.accentText, fontWeight: FontWeight.w600)
+              : muted),
+      onTap: _state == _UpdateState.checking || available
+          ? null
+          : () => _check(announce: true),
+      trailing: available
+          ? FilledButton(
+              onPressed: () => UpdateChecker.install(context, release),
+              style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 16)),
+              child: const Text('Update'))
+          : _state == _UpdateState.checking
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : null,
+    );
+  }
 }
 
 class _Badge extends StatelessWidget {

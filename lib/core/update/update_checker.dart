@@ -60,19 +60,36 @@ class UpdateChecker {
       kReleaseMode &&
       defaultTargetPlatform == TargetPlatform.android;
 
+  /// The newest published release, or null when offline or the feed is bad.
+  static Future<AppRelease?> fetchLatest({http.Client? client}) async {
+    try {
+      final response = await (client ?? http.Client())
+          .get(feed)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      return AppRelease.tryParse(jsonDecode(response.body));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<int> installedBuild() async {
+    final info = await PackageInfo.fromPlatform();
+    return int.tryParse(info.buildNumber) ?? 0;
+  }
+
+  /// Opens the APK download. Used by the prompt and by Settings.
+  static Future<void> install(BuildContext context, AppRelease release) =>
+      openExternal(context, release.url);
+
   static Future<void> maybePrompt(BuildContext context,
       {http.Client? client}) async {
     if (_checked || !enabled) return;
     _checked = true;
     try {
-      final response = await (client ?? http.Client())
-          .get(feed)
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return;
-      final release = AppRelease.tryParse(jsonDecode(response.body));
+      final release = await fetchLatest(client: client);
       if (release == null) return;
-      final info = await PackageInfo.fromPlatform();
-      final current = int.tryParse(info.buildNumber) ?? 0;
+      final current = await installedBuild();
       if (release.versionCode <= current) return;
       final forced = current < release.minVersionCode;
       final prefs = await SharedPreferences.getInstance();
@@ -93,6 +110,7 @@ class UpdateChecker {
               'Version ${release.versionName} is available.',
               if (release.notes.isNotEmpty) release.notes,
               if (forced) 'This version is no longer supported.',
+              if (!forced) 'You can also update any time from Settings.',
             ].join('\n\n')),
             actions: [
               if (!forced)
@@ -107,7 +125,7 @@ class UpdateChecker {
         ),
       );
       if (update == true) {
-        if (context.mounted) await openExternal(context, release.url);
+        if (context.mounted) await install(context, release);
       } else {
         await prefs.setInt(_dismissedKey, release.versionCode);
       }
