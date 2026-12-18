@@ -147,7 +147,8 @@ class ConsumerController extends ChangeNotifier {
     }
     await api.postJson('/auth/consumer/$action', body);
     if (_token != null &&
-        ['sign-in/email', 'email-otp/verify-email'].contains(action))
+        ['sign-in/email', 'sign-up/email', 'email-otp/verify-email']
+            .contains(action))
       await refresh();
   }
 

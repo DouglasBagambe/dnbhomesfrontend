@@ -105,6 +105,10 @@ class _AccountScreenState extends State<AccountScreen> {
             'email': email.text.trim(),
             'password': password.text,
           });
+          if (account.signedIn) {
+            password.clear();
+            return;
+          }
           if (mounted) {
             setState(() {
               mode = AccountMode.verify;
