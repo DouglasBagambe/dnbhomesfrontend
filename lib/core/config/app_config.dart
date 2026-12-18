@@ -11,7 +11,7 @@ class AppConfig {
   );
   static const String apiBaseUrl = String.fromEnvironment(
     'HOMES_API_URL',
-    defaultValue: 'https://dnbhomesbackend-r8jx.onrender.com/api/v1',
+    defaultValue: 'https://homesapi.nilebitlabs.com/api/v1',
   );
   static const String websiteUrl = String.fromEnvironment(
     'HOMES_WEBSITE_URL',

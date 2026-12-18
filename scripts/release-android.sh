@@ -11,7 +11,7 @@ NOTES="${1:?Pass release notes as the first argument}"
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SITE_DIR="${SITE_DIR:-$APP_DIR/../dnbhomeswebsite}"
 REPO="DouglasBagambe/dnbhomesfrontend"
-API_URL="${HOMES_API_URL:-https://dnbhomesbackend-r8jx.onrender.com/api/v1}"
+API_URL="${HOMES_API_URL:-https://homesapi.nilebitlabs.com/api/v1}"
 SITE_URL="${HOMES_WEBSITE_URL:-https://homes.nilebitlabs.com}"
 
 cd "$APP_DIR"
