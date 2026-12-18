@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/map_pin_icon.dart';
 import '../../core/update/update_checker.dart';
 import '../accounts/account_hub.dart';
 import '../compare/compare_controller.dart';
@@ -116,8 +117,8 @@ class _AppShellState extends State<AppShell> {
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.map_outlined),
-                  selectedIcon: Icon(Icons.map_rounded),
+                  icon: MapPinIcon(),
+                  selectedIcon: MapPinIcon(filled: true),
                   label: 'Map',
                 ),
                 NavigationDestination(

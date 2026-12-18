@@ -28,6 +28,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool loading = true;
   ApiFailure? failure;
   List<Property> featured = [], recommended = [], latest = [], recent = [];
+  /// Every published home appears in Reels (photo-only homes as photo posts).
+  int totalHomes = 0;
   int recentEpoch = 0;
   List<String> recentIds = [];
   @override
@@ -85,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
         featured = results[0].items;
         recommended = results[1].items;
         latest = results[2].items;
+        totalHomes = results[2].total;
         loading = false;
       });
       await loadRecent();
@@ -205,11 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final popular = recommended.where((p) => !shown.contains(p.id)).toList();
     shown.addAll(popular.map((p) => p.id));
     final fresh = latest.where((p) => !shown.contains(p.id)).toList();
-    final videos = [...featured, ...recommended, ...latest]
-        .where((p) => p.media.any((m) => m.type == 'video'))
-        .map((p) => p.id)
-        .toSet()
-        .length;
+    final videos = totalHomes;
     return [
       if (handpicked.isEmpty)
         const SliverToBoxAdapter(

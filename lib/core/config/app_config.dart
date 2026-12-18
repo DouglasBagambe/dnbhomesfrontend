@@ -15,7 +15,7 @@ class AppConfig {
   );
   static const String websiteUrl = String.fromEnvironment(
     'HOMES_WEBSITE_URL',
-    defaultValue: 'https://dnbhomeswebsite-psi.vercel.app',
+    defaultValue: 'https://homes.nilebitlabs.com',
   );
   /// Raster map tiles. OpenStreetMap's own servers are fine at launch scale;
   /// pass a keyed provider (e.g. MapTiler) here once traffic grows.
